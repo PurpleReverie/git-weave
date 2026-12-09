@@ -5,6 +5,35 @@ All notable changes to git-weave will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] — 2026-12-10
+
+### Added
+- `weave init` writes a `weave.json` with every default spelled out when the
+  file is missing, so the available options are discoverable. An existing
+  `weave.json` is never overwritten.
+- New `searchable` option (default `true`). Child repos hidden from git by the
+  exclude block were also hidden from ripgrep — and so from VS Code's quick
+  open and coding agents' search tools. weave now writes `!` rules for each
+  child into a managed block in a root `.ignore` file (read by ripgrep, not by
+  git). With `exclude: "git-info"`, `.ignore` itself is kept local.
+
+## [0.3.0] — 2026-06-26
+
+### Added
+- `ignoreBranchDivergence` option in `weave.json`. A latest-tracking child on
+  a branch other than its `.thread` branch is left alone: `weave check` treats
+  it as in sync and `weave sync` no longer switches it back. Pinned repos are
+  still verified against their exact commit.
+- `allowDirty` option in `weave.json`. Uncommitted changes or unpushed commits
+  in a child no longer fail `weave check`, so the `pre-push` hook doesn't block
+  a parent push mid-change. A clean checkout (e.g. CI) is still fully
+  verified, and `weave sync` still skips dirty repos.
+
+### Changed
+- `weave check` reports a dedicated `branch-diverged` status when a child is
+  on the wrong branch.
+- `weave --version` is read from `package.json`.
+
 ## [0.2.0] — 2026-06-01
 
 ### Added
