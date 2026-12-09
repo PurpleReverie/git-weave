@@ -12,7 +12,7 @@ if (major < 18) {
   console.error('git-weave requires Node.js 18 or higher.');
   process.exit(1);
 }
-import { parseWeaveConfig } from './config/parseWeaveConfig.js';
+import { createDefaultConfig, parseWeaveConfig } from './config/parseWeaveConfig.js';
 import { scanThreadFiles } from './config/scanThreadFiles.js';
 import { syncRepo } from './sync/syncRepo.js';
 import { assertGitRepo } from './git/assertGitRepo.js';
@@ -41,6 +41,9 @@ program
   .action(async () => {
     const cwd = process.cwd();
     const gitRoot = await assertGitRepo(cwd);
+    if (await createDefaultConfig(cwd)) {
+      console.log('Created weave.json with default settings.');
+    }
     const config = await parseWeaveConfig(cwd);
     const threads = await scanThreadFiles(cwd, config);
 

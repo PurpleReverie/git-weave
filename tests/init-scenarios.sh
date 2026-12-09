@@ -333,6 +333,48 @@ assert_grep "hook guards on \$3" '"$3" = "1"' "$(cat "$hook")"
 fake_output=$(sh "$hook" 0000 1111 0 2>&1 || true)
 assert_not_grep "no sync on file checkout (flag=0)" "weave sync" "$fake_output"
 
+# ---- R: init writes a default weave.json when missing ----
+echo
+echo "Scenario R — init: creates weave.json with defaults, never overwrites"
+parent="$(setup_parent R)"
+rm "$parent/weave.json"
+output=$(cd "$parent" && "${WEAVE[@]}" init 2>&1)
+assert "weave.json created" test -f "$parent/weave.json"
+assert_grep "init reports creation" "Created weave.json" "$output"
+assert_grep "defaults written" '"syncStrategy": "pinned"' "$(cat "$parent/weave.json")"
+# A second init must leave an existing (custom) weave.json untouched.
+parent="$(setup_parent R2)"
+before=$(cat "$parent/weave.json")
+output=$(cd "$parent" && "${WEAVE[@]}" init 2>&1)
+assert "existing weave.json untouched" test "$(cat "$parent/weave.json")" = "$before"
+assert_not_grep "no creation message" "Created weave.json" "$output"
+
+# ---- S: child repos stay visible to ripgrep-based search (VS Code, agents) ----
+echo
+echo "Scenario S — searchable: .ignore re-includes children hidden by the exclude"
+parent="$(setup_parent S)"
+(cd "$parent" && "${WEAVE[@]}" init >/dev/null 2>&1)
+assert_grep ".ignore re-includes child" '!/services/api/' "$(cat "$parent/.ignore" 2>/dev/null)"
+assert_grep ".ignore kept local via exclude" '/.ignore' "$(cat "$parent/.git/info/exclude")"
+assert_not_grep "git status stays clean" ".ignore" "$(git -C "$parent" status --porcelain)"
+if command -v rg >/dev/null; then
+  assert_grep "rg lists child files" "services/api/file.txt" "$(cd "$parent" && rg --files)"
+fi
+# Removing the thread and refreshing drops the block and the now-empty file.
+rm "$parent/services/api.thread"
+(cd "$parent" && "${WEAVE[@]}" ignore >/dev/null 2>&1)
+assert ".ignore removed once empty" test ! -e "$parent/.ignore"
+assert_not_grep "exclude no longer lists .ignore" '/.ignore' "$(cat "$parent/.git/info/exclude")"
+
+# ---- T: searchable: false opts out ----
+echo
+echo "Scenario T — searchable: false writes no .ignore"
+parent="$(setup_parent T)"
+echo '{ "scan": ["services"], "searchable": false }' > "$parent/weave.json"
+echo "# user rules" > "$parent/.ignore"
+(cd "$parent" && "${WEAVE[@]}" init >/dev/null 2>&1)
+assert ".ignore keeps only user content" test "$(cat "$parent/.ignore")" = "# user rules"
+
 echo
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
