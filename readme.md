@@ -83,7 +83,7 @@ my-project/
 npx weave init
 ```
 
-This installs git hooks, registers child directories in `.git/info/exclude`, and clones everything.
+This creates a `weave.json` with default settings (if you don't have one), installs git hooks, registers child directories in `.git/info/exclude`, and clones everything.
 
 **3. Keep in sync** at any time:
 
@@ -114,6 +114,8 @@ my-project/
 
 `.thread` files are committed to the parent repo. Cloned directories are excluded from the parent repo's index automatically (via `.git/info/exclude` by default, so nothing lands in `.gitignore`).
 
+Excluding a directory from git also hides it from ripgrep, which powers VS Code's quick open and most coding agents' search tools. To keep child repos searchable, weave also writes `!` rules for them into a root `.ignore` file — read by ripgrep, ignored by git. Each child's own `.gitignore` still applies, so its `node_modules` and build output stay hidden. Set `searchable: false` to opt out.
+
 ---
 
 ## `.thread` File Format
@@ -140,7 +142,7 @@ my-project/
 
 ### `weave init`
 
-Run once when setting up a repo on a new machine. Scans for `.thread` files, installs git hooks, registers exclusions, and syncs all child repos.
+Run once when setting up a repo on a new machine. Writes a default `weave.json` if none exists (never overwrites one), scans for `.thread` files, installs git hooks, registers exclusions, and syncs all child repos.
 
 ```bash
 npx weave init
@@ -192,7 +194,7 @@ Runs automatically as a `pre-push` hook to block pushes when child repos are out
 
 ### `weave ignore`
 
-Refresh the exclusion entries for child directories — adds new ones, removes stale ones.
+Refresh the exclusion entries for child directories — adds new ones, removes stale ones. Also refreshes the `.ignore` rules that keep children searchable.
 
 ```bash
 npx weave ignore
@@ -204,7 +206,7 @@ Useful if you add new `.thread` files and want to update exclusions without a fu
 
 ## Configuration
 
-`weave.json` at the repo root is optional. git-weave runs with sensible defaults if it's absent.
+`weave.json` at the repo root is optional. git-weave runs with sensible defaults if it's absent, and `weave init` writes one with every default spelled out.
 
 ```json
 {
@@ -213,6 +215,7 @@ Useful if you add new `.thread` files and want to update exclusions without a fu
   "syncStrategy": "pinned",
   "ignoreBranchDivergence": false,
   "allowDirty": false,
+  "searchable": true,
   "hooks": {
     "postMerge": true,
     "postCheckout": true,
@@ -229,6 +232,7 @@ Useful if you add new `.thread` files and want to update exclusions without a fu
 | `syncStrategy` | `"pinned"` | `"pinned"` — respect the `hash` field; `"latest"` — always pull branch HEAD regardless of `hash` |
 | `ignoreBranchDivergence` | `false` | When `true`, a child repo checked out on a branch other than its `.thread` `branch` is left alone: `weave check` won't flag it and `weave sync` won't force it back onto the declared branch. Applies to latest-tracking repos (no `hash`); pinned repos are still verified against their exact commit |
 | `allowDirty` | `false` | When `true`, uncommitted changes or unpushed commits in a child repo won't fail `weave check`, so the `pre-push` hook won't block a parent push while you're mid-change. Only relaxes things when a child is actually dirty — a clean checkout (e.g. CI) is still fully verified. `weave sync` still skips dirty repos regardless, to avoid overwriting local work |
+| `searchable` | `true` | When `true`, weave keeps child repos visible to ripgrep-based search (VS Code quick open, coding agents) by writing `!` rules into a root `.ignore` file. With `exclude: "git-info"`, `.ignore` is itself kept local via `.git/info/exclude`; with `"gitignore"` it's a normal file you can commit |
 | `hooks.postMerge` | `true` | Install a `post-merge` hook that auto-runs `weave sync` after `git pull` |
 | `hooks.postCheckout` | `true` | Install a `post-checkout` hook that auto-runs `weave sync` after `git checkout` |
 | `hooks.prePush` | `true` | Install a `pre-push` hook that blocks pushes if any child repo is dirty or out of sync |

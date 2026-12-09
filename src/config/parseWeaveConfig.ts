@@ -1,4 +1,4 @@
-import { readFile } from 'fs/promises';
+import { readFile, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { WeaveConfig } from '../types.js';
 
@@ -8,6 +8,7 @@ const DEFAULTS: WeaveConfig = {
   syncStrategy: 'pinned',
   ignoreBranchDivergence: false,
   allowDirty: false,
+  searchable: true,
   hooks: {
     postMerge: true,
     postCheckout: true,
@@ -15,6 +16,19 @@ const DEFAULTS: WeaveConfig = {
   },
   exclude: 'git-info',
 };
+
+// Writes weave.json with every default spelled out so developers can see which
+// knobs exist. The 'wx' flag fails if the file exists, so it never overwrites.
+// Returns true when a file was created.
+export async function createDefaultConfig(cwd: string): Promise<boolean> {
+  try {
+    await writeFile(join(cwd, 'weave.json'), JSON.stringify(DEFAULTS, null, 2) + '\n', { flag: 'wx' });
+    return true;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw err;
+  }
+}
 
 export async function parseWeaveConfig(cwd: string): Promise<WeaveConfig> {
   const configPath = join(cwd, 'weave.json');
@@ -60,6 +74,10 @@ export async function parseWeaveConfig(cwd: string): Promise<WeaveConfig> {
     throw new Error(`weave.json: "allowDirty" must be a boolean`);
   }
 
+  if (obj.searchable !== undefined && typeof obj.searchable !== 'boolean') {
+    throw new Error(`weave.json: "searchable" must be a boolean`);
+  }
+
   const hooks = typeof obj.hooks === 'object' && obj.hooks !== null
     ? obj.hooks as Record<string, unknown>
     : {};
@@ -70,6 +88,7 @@ export async function parseWeaveConfig(cwd: string): Promise<WeaveConfig> {
     syncStrategy: (obj.syncStrategy as WeaveConfig['syncStrategy']) ?? DEFAULTS.syncStrategy,
     ignoreBranchDivergence: typeof obj.ignoreBranchDivergence === 'boolean' ? obj.ignoreBranchDivergence : DEFAULTS.ignoreBranchDivergence,
     allowDirty: typeof obj.allowDirty === 'boolean' ? obj.allowDirty : DEFAULTS.allowDirty,
+    searchable: typeof obj.searchable === 'boolean' ? obj.searchable : DEFAULTS.searchable,
     hooks: {
       postMerge: typeof hooks.postMerge === 'boolean' ? hooks.postMerge : DEFAULTS.hooks.postMerge,
       postCheckout: typeof hooks.postCheckout === 'boolean' ? hooks.postCheckout : DEFAULTS.hooks.postCheckout,

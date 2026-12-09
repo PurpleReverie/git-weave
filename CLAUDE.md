@@ -36,7 +36,7 @@ A `.thread` file lives next to where its child repo should be cloned. `services/
 
 ### Git integration
 
-Weave manages a marked block in either `.git/info/exclude` or `.gitignore` (configurable) so that child repo directories don't show up as untracked in the parent. Git hooks are installed with `# managed by weave` markers and appended to existing hook contents idempotently.
+Weave manages a marked block in either `.git/info/exclude` or `.gitignore` (configurable) so that child repo directories don't show up as untracked in the parent. Because ripgrep honours those files too, it also manages a block in a root `.ignore` file that re-includes the children for search (`searchable` option). Marker-block read/write lives in `src/git/managedBlock.ts`. Git hooks are installed with `# managed by weave` markers and appended to existing hook contents idempotently.
 
 ## ESM
 

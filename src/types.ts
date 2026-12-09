@@ -20,6 +20,10 @@ export interface WeaveConfig {
   // actually dirty (a clean checkout, e.g. in CI, is still fully verified).
   // `weave sync` still skips dirty repos regardless, to avoid clobbering work.
   allowDirty: boolean;
+  // When true (default), weave writes `!dir/` rules for each child into a root
+  // `.ignore` file so ripgrep-based search (VS Code quick open, coding agents)
+  // still sees child repos that the git exclude hides.
+  searchable: boolean;
   hooks: {
     postMerge: boolean;
     postCheckout: boolean;
